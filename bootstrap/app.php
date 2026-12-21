@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Middleware\EnsureUserCanAccessModule;
+use App\Http\Middleware\StartWorkspaceSession;
+use App\Http\Middleware\TransportPortalHost;
+use App\Http\Middleware\TransportWorkspaceAuth;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,7 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->prepend(TransportPortalHost::class);
+        $middleware->web(
+            prepend: [TransportWorkspaceAuth::class],
+            replace: [StartSession::class => StartWorkspaceSession::class],
+        );
+        $middleware->alias([
+            'module.access' => EnsureUserCanAccessModule::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

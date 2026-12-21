@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'transport' => [
+        'portal_url' => env('TRANSPORT_PORTAL_URL'),
+    ],
+
 ];

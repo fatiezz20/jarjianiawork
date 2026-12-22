@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserCanAccessModule
@@ -17,7 +18,7 @@ class EnsureUserCanAccessModule
     {
         $user = $request->user();
 
-        if (app()->environment('local', 'testing')) {
+        if (app()->environment('local', 'testing') && $user === null) {
             return $next($request);
         }
 
@@ -29,17 +30,22 @@ class EnsureUserCanAccessModule
             return redirect()->route('login');
         }
 
-        if (! $user->canAccessModule($module)) {
+        if (Gate::denies('access-module', [$module])) {
             abort(403, 'Vous n’avez pas accès à ce module.');
         }
 
         $routeName = $request->route()?->getName();
         $isFormPage = is_string($routeName)
             && (str_ends_with($routeName, '.create') || str_ends_with($routeName, '.edit'));
+        $isDestinationManagerProgrammeAction = $user->isDestinationManager()
+            && $module === 'programmes'
+            && (($routeName === 'programmes.edit' && in_array($request->method(), ['GET', 'HEAD'], true))
+                || ($routeName === 'programmes.update' && $request->isMethod('PUT')));
 
-        if ($user->isDestinationManager()
-            && (! in_array($request->method(), ['GET', 'HEAD'], true) || $isFormPage)) {
-            abort(403, 'Le rôle Destination Manager est limité à la consultation.');
+        if (Gate::denies('manage-module', [$module])
+            && (! in_array($request->method(), ['GET', 'HEAD'], true) || $isFormPage)
+            && ! $isDestinationManagerProgrammeAction) {
+            abort(403, 'Cette action n’est pas autorisée pour le rôle Destination Manager.');
         }
 
         return $next($request);

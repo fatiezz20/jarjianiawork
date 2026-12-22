@@ -30,8 +30,7 @@ class SupplierPaymentController extends Controller
         ]);
 
         $user = auth()->user();
-        $isDestinationScoped = app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination();
+        $isDestinationScoped = $user?->isScopedByDestination() ?? false;
         if ($isDestinationScoped && isset($filters['voyage_id'])
             && ! Voyage::query()->whereKey($filters['voyage_id'])
                 ->whereIn('destination_id', $user->destinationIds())
@@ -42,12 +41,19 @@ class SupplierPaymentController extends Controller
         $payments = SupplierPayment::query()
             ->with(['voyage', 'groupe'])
             ->when($isDestinationScoped, function ($query) use ($user): void {
-                $query->where(function ($query) use ($user): void {
-                    $query->whereHas('voyage',
-                        fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds()))
-                        ->orWhereHas('groupe.voyage',
-                            fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds()));
-                });
+                $query->where(function ($query): void {
+                    $query->whereNotNull('voyage_id')->orWhereNotNull('groupe_id');
+                })
+                    ->where(function ($query) use ($user): void {
+                        $query->whereNull('voyage_id')
+                            ->orWhereHas('voyage',
+                                fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds()));
+                    })
+                    ->where(function ($query) use ($user): void {
+                        $query->whereNull('groupe_id')
+                            ->orWhereHas('groupe.voyage',
+                                fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds()));
+                    });
             })
             ->when($filters['voyage_id'] ?? null, fn ($query, string $id) => $query->where('voyage_id', $id))
             ->when($filters['groupe_id'] ?? null, fn ($query, string $id) => $query->where('groupe_id', $id))
@@ -381,7 +387,7 @@ class SupplierPaymentController extends Controller
     private function ensureDestinationScope(SupplierPayment $payment): void
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) || ! $user?->isScopedByDestination()) {
+        if (! $user?->isScopedByDestination()) {
             return;
         }
 

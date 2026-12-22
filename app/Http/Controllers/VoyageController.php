@@ -21,19 +21,22 @@ class VoyageController extends Controller
 {
     public function index(): View
     {
-        $destinationId = request()->query('destination_id');
         $user = auth()->user();
+        $isDestinationManager = $user?->isDestinationManager() ?? false;
+        $destinationId = $isDestinationManager ? null : request()->query('destination_id');
         $voyages = Voyage::query()
-            ->with('destinationRelation')
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when(! $isDestinationManager, fn ($query) => $query->with('destinationRelation'))
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->when(is_string($destinationId) && $destinationId !== '', fn ($query) => $query->where('destination_id', $destinationId))
             ->get();
-        $destinations = Destination::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
-                fn ($query) => $query->whereIn('id', $user->destinationIds()))
-            ->orderBy('nom')
-            ->get();
+        $destinations = $isDestinationManager
+            ? collect()
+            : Destination::query()
+                ->when($user?->isScopedByDestination(),
+                    fn ($query) => $query->whereIn('id', $user->destinationIds()))
+                ->orderBy('nom')
+                ->get();
 
         return view('voyages.index', compact('destinations', 'destinationId', 'voyages'));
     }
@@ -42,7 +45,7 @@ class VoyageController extends Controller
     {
         $user = auth()->user();
         $destinations = Destination::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('id', $user->destinationIds()))
             ->orderBy('nom')
             ->get();
@@ -60,14 +63,7 @@ class VoyageController extends Controller
         if (is_string($destinationId) && $destinationId !== '') {
             $destination = Destination::query()->findOrFail($destinationId);
             $user = auth()->user();
-            if (app()->environment(['local', 'testing']) === false
-                && $user?->isScopedByDestination()
-                && ! $user->canAccessDestination($destination->id)) {
-                abort(403);
-            }
-            $user = auth()->user();
-            if (app()->environment(['local', 'testing']) === false
-                && $user?->isScopedByDestination()
+            if ($user?->isScopedByDestination()
                 && ! $user->canAccessDestination($destination->id)) {
                 abort(403);
             }
@@ -98,8 +94,7 @@ class VoyageController extends Controller
     public function edit(Request $request, Voyage $voyage): View
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $user->canAccessDestination((string) $voyage->destination_id)) {
             abort(404);
         }
@@ -111,7 +106,7 @@ class VoyageController extends Controller
         $hotelsProgramme = $this->hotelsProgramme($voyage);
 
         $destinations = Destination::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('id', $user->destinationIds()))
             ->orderBy('nom')
             ->get();
@@ -182,8 +177,7 @@ class VoyageController extends Controller
     public function downloadProgramme(Voyage $voyage): StreamedResponse
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $user->canAccessDestination((string) $voyage->destination_id)) {
             abort(404);
         }

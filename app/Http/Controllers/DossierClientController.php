@@ -131,22 +131,24 @@ class DossierClientController extends Controller
         $totalPassagers = $categoryRecords->sum('passagers_count');
 
         $user = auth()->user();
-        $isDestinationScoped = app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination();
+        $isDestinationManager = $user?->isDestinationManager() ?? false;
+        $isDestinationScoped = $user?->isScopedByDestination() ?? false;
         $voyages = Voyage::query()
             ->when($isDestinationScoped,
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')
-            ->get(['id', 'nom', 'destination']);
-        $agences = Agence::query()
-            ->when($isDestinationScoped,
-                fn (Builder $query) => $query->whereHas('voyages',
-                    fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
-            ->when($voyageId, function (Builder $query) use ($voyageId): void {
-                $query->whereHas('voyages', fn (Builder $query) => $query->whereKey($voyageId));
-            })
-            ->orderBy('nom')
-            ->get(['id', 'nom']);
+            ->get($isDestinationManager ? ['id', 'nom'] : ['id', 'nom', 'destination']);
+        $agences = $isDestinationManager
+            ? collect()
+            : Agence::query()
+                ->when($isDestinationScoped,
+                    fn (Builder $query) => $query->whereHas('voyages',
+                        fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
+                ->when($voyageId, function (Builder $query) use ($voyageId): void {
+                    $query->whereHas('voyages', fn (Builder $query) => $query->whereKey($voyageId));
+                })
+                ->orderBy('nom')
+                ->get(['id', 'nom']);
         $groupes = Groupe::query()
             ->when($isDestinationScoped,
                 fn (Builder $query) => $query->whereHas('voyage',
@@ -244,12 +246,17 @@ class DossierClientController extends Controller
      */
     private function validatedFilters(Request $request): array
     {
-        return $request->validate([
+        $rules = [
             'voyage_id' => ['nullable', Rule::exists('voyages', 'id')->whereNull('deleted_at')],
-            'agence_id' => ['nullable', Rule::exists('agences', 'id')->whereNull('deleted_at')],
             'groupe_id' => ['nullable', Rule::exists('groupes', 'id')->whereNull('deleted_at')],
             'q' => ['nullable', 'string', 'max:255'],
-        ]);
+        ];
+
+        if (! auth()->user()?->isDestinationManager()) {
+            $rules['agence_id'] = ['nullable', Rule::exists('agences', 'id')->whereNull('deleted_at')];
+        }
+
+        return $request->validate($rules);
     }
 
     /**
@@ -274,8 +281,7 @@ class DossierClientController extends Controller
                 $query->when($groupeId, fn (Builder $query) => $query->where('groupe_id', $groupeId))
                     ->whereHas('groupe', function (Builder $query) use ($voyageId, $user): void {
                         $query->when($voyageId, fn (Builder $query) => $query->where('voyage_id', $voyageId));
-                        if (app()->environment(['local', 'testing']) === false
-                            && $user?->isScopedByDestination()) {
+                        if ($user?->isScopedByDestination()) {
                             $query->whereHas('voyage',
                                 fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds()));
                         }
@@ -298,7 +304,7 @@ class DossierClientController extends Controller
             ->with(['groupe.voyage', 'voyageAgence.agence'])
             ->whereHas('groupe.voyage')
             ->whereHas('voyageAgence.agence')
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('groupe.voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->get();

@@ -15,6 +15,7 @@ class PassagerDocumentController extends Controller
     public function preview(Passager $passager, DocumentPassager $document): View
     {
         $this->ensureDocumentAccessEnabled();
+        $this->ensureDestinationAccess($passager);
         $this->ensureDocumentExists($document);
 
         $label = DocumentPassager::TYPES[$document->type_document];
@@ -38,6 +39,7 @@ class PassagerDocumentController extends Controller
     public function file(Request $request, Passager $passager, DocumentPassager $document): StreamedResponse
     {
         $this->ensureDocumentAccessEnabled();
+        $this->ensureDestinationAccess($passager);
         $this->ensureDocumentExists($document);
 
         $label = DocumentPassager::TYPES[$document->type_document];
@@ -62,6 +64,23 @@ class PassagerDocumentController extends Controller
         abort_unless(
             array_key_exists($document->type_document, DocumentPassager::TYPES)
                 && Storage::disk('local')->exists($document->fichier_path),
+            404
+        );
+    }
+
+    private function ensureDestinationAccess(Passager $passager): void
+    {
+        $user = auth()->user();
+
+        if (! $user?->isScopedByDestination()) {
+            return;
+        }
+
+        $passager->loadMissing('dossierClient.groupeAgence.groupe.voyage');
+        $destinationId = $passager->dossierClient?->groupeAgence?->groupe?->voyage?->destination_id;
+
+        abort_unless(
+            is_string($destinationId) && $user->canAccessDestination($destinationId),
             404
         );
     }

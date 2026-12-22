@@ -18,9 +18,11 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 <a class="button button-secondary" href="{{ route('programmes.index') }}">Retour au tableau</a>
-                <a class="button activites-primary" href="{{ route('programmes.edit', ['voyage_id' => $voyage->id, 'groupe_id' => $groupe->id]) }}">
-                    <span class="material-symbols-rounded" aria-hidden="true">edit</span> Modifier le programme
-                </a>
+                @if (auth()->user()?->isAdmin() || auth()->user()?->isDestinationManager())
+                    <a class="button activites-primary" href="{{ route('programmes.edit', ['voyage_id' => $voyage->id, 'groupe_id' => $groupe->id]) }}">
+                        <span class="material-symbols-rounded" aria-hidden="true">edit</span> Modifier le programme
+                    </a>
+                @endif
             </div>
         </header>
 

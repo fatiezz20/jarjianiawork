@@ -9,10 +9,12 @@
             </div>
             <div class="dossiers-page-actions">
                 <a href="{{ route('dossiers.index', $filterParams) }}" class="button button-secondary">Catégories</a>
-                <a href="{{ route('dossiers.create') }}" class="button button-primary dossiers-new-button">
-                    <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                    Nouveau
-                </a>
+                @if (! auth()->user()?->isDestinationManager())
+                    <a href="{{ route('dossiers.create') }}" class="button button-primary dossiers-new-button">
+                        <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                        Nouveau
+                    </a>
+                @endif
             </div>
         </header>
 

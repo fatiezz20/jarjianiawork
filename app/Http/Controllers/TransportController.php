@@ -328,7 +328,7 @@ class TransportController extends Controller
         $user = auth()->user();
         $voyages = Voyage::query()->select('id', 'nom')
             ->when($tousLesGroupes, fn ($query) => $query->addSelect('programme_jours'))
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->withExists('groupes')->orderBy('nom')->get();
         $voyage = isset($data['voyage_id'])
@@ -357,7 +357,7 @@ class TransportController extends Controller
         $user = auth()->user();
         $voyage = $groupe?->voyage;
 
-        if (app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ($voyage === null || ! $user->canAccessDestination((string) $voyage->destination_id))) {
             abort(404);
         }

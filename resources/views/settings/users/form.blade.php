@@ -26,7 +26,7 @@
             </select>
             <p class="text-sm text-slate-600 dark:text-slate-300">
                 Super Admin : tous les comptes, destinations et opérations. Admin : tous les modules, sans gestion des comptes.
-                Destination Manager : consultation des modules autorisés, limitée à ses destinations.
+                Destination Manager : lecture des modules opérationnels et ajout/modification des programmes, limitée aux destinations accordées. Accès interdit aux modules Agences et Destinations.
             </p>
             @error('role')<span class="voyages-field-error">{{ $message }}</span>@enderror
         </div>
@@ -49,22 +49,12 @@
             </label>
         </div>
 
-        <fieldset class="field-wide" id="permissions-fieldset">
-            <legend>Modules accessibles</legend>
-            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach (\App\Models\User::MODULES as $module => $label)
-                    <label class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
-                        <input type="checkbox" name="permissions[]" value="{{ $module }}"
-                            @checked(in_array($module, old('permissions', $user->permissions ?? []), true))>
-                        {{ $label }}
-                    </label>
-                @endforeach
-            </div>
-            @error('permissions')<span class="voyages-field-error">{{ $message }}</span>@enderror
-        </fieldset>
-
         <fieldset class="field-wide" id="destinations-fieldset">
             <legend>Destinations accessibles</legend>
+            <label class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
+                <input id="select-all-destinations" type="checkbox">
+                Toutes les destinations actuelles
+            </label>
             <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($destinations as $destination)
                     <label class="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
@@ -89,20 +79,29 @@
 
 <script>
     const roleSelect = document.querySelector('#role');
-    const permissionsFieldset = document.querySelector('#permissions-fieldset');
     const destinationsFieldset = document.querySelector('#destinations-fieldset');
-    const syncPermissions = () => {
-        if (!roleSelect || !permissionsFieldset) return;
+    const selectAllDestinations = document.querySelector('#select-all-destinations');
+    const destinationInputs = destinationsFieldset?.querySelectorAll('input[name="destination_ids[]"]') ?? [];
+    const syncDestinationAccess = () => {
+        if (!roleSelect || !destinationsFieldset) return;
         const isAdmin = roleSelect.value === 'super' || roleSelect.value === 'admin';
-        permissionsFieldset.hidden = isAdmin;
-        permissionsFieldset.querySelectorAll('input').forEach(input => {
-            input.disabled = isAdmin;
-        });
         destinationsFieldset.hidden = isAdmin;
-        destinationsFieldset?.querySelectorAll('input').forEach(input => {
+        destinationInputs.forEach(input => {
             input.disabled = isAdmin;
         });
+        if (selectAllDestinations) {
+            selectAllDestinations.disabled = isAdmin || destinationInputs.length === 0;
+            selectAllDestinations.checked = destinationInputs.length > 0
+                && Array.from(destinationInputs).every(input => input.checked);
+        }
     };
-    roleSelect?.addEventListener('change', syncPermissions);
-    syncPermissions();
+    selectAllDestinations?.addEventListener('change', () => {
+        destinationInputs.forEach(input => {
+            input.checked = selectAllDestinations.checked;
+        });
+        syncDestinationAccess();
+    });
+    destinationInputs.forEach(input => input.addEventListener('change', syncDestinationAccess));
+    roleSelect?.addEventListener('change', syncDestinationAccess);
+    syncDestinationAccess();
 </script>

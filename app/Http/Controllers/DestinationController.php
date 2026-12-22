@@ -15,7 +15,7 @@ class DestinationController extends Controller
     {
         $user = auth()->user();
         $destinations = Destination::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('id', $user->destinationIds()))
             ->orderBy('nom')
             ->get();

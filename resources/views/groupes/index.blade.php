@@ -4,12 +4,14 @@
                         <div>
                             <p class="eyebrow">ORGANISATION</p>
                             <h1 id="groupes-title">Groupes</h1>
-                            <p class="page-subtitle">Consultez les groupes enregistrés, leurs voyages et leurs agences.</p>
+                            <p class="page-subtitle">Consultez les groupes enregistrés et leurs voyages.</p>
                         </div>
-                        <a href="{{ route('groupes.create') }}" class="button button-primary voyages-add-button">
-                            <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                            <span>Ajouter un groupe</span>
-                        </a>
+                        @if (! auth()->user()?->isDestinationManager())
+                            <a href="{{ route('groupes.create') }}" class="button button-primary voyages-add-button">
+                                <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                                <span>Ajouter un groupe</span>
+                            </a>
+                        @endif
                     </section>
 
                     @if (session('success'))
@@ -24,27 +26,29 @@
                             </div>
                         </div>
 
-                        <form method="GET" action="{{ route('groupes.index') }}" class="voyages-form">
-                            <div class="voyages-form-grid">
-                                <div class="field">
-                                    <label for="agence_id">Filtrer par agence</label>
-                                    <select id="agence_id" name="agence_id" onchange="this.form.submit()">
-                                        <option value="">Toutes les agences</option>
-                                        @foreach ($agences as $agence)
-                                            <option value="{{ $agence->id }}" @selected($agenceId === $agence->id)>
-                                                {{ $agence->nom }}
-                                            </option>
-                                        @endforeach
-                                    </select>
+                        @if (! auth()->user()?->isDestinationManager())
+                            <form method="GET" action="{{ route('groupes.index') }}" class="voyages-form">
+                                <div class="voyages-form-grid">
+                                    <div class="field">
+                                        <label for="agence_id">Filtrer par agence</label>
+                                        <select id="agence_id" name="agence_id" onchange="this.form.submit()">
+                                            <option value="">Toutes les agences</option>
+                                            @foreach ($agences as $agence)
+                                                <option value="{{ $agence->id }}" @selected($agenceId === $agence->id)>
+                                                    {{ $agence->nom }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="voyages-form-actions">
-                                <button type="submit" class="button button-primary">Filtrer</button>
-                                @if ($agenceId)
-                                    <a href="{{ route('groupes.index') }}" class="button button-secondary">Effacer le filtre</a>
-                                @endif
-                            </div>
-                        </form>
+                                <div class="voyages-form-actions">
+                                    <button type="submit" class="button button-primary">Filtrer</button>
+                                    @if ($agenceId)
+                                        <a href="{{ route('groupes.index') }}" class="button button-secondary">Effacer le filtre</a>
+                                    @endif
+                                </div>
+                            </form>
+                        @endif
 
                         <div class="voyages-table-wrap">
                             <table class="voyages-table">
@@ -54,12 +58,16 @@
                                         <th scope="col">Groupe</th>
                                         <th scope="col">Référence</th>
                                         <th scope="col">Voyage</th>
-                                        <th scope="col">Agence</th>
+                                        @if (! auth()->user()?->isDestinationManager())
+                                            <th scope="col">Agence</th>
+                                        @endif
                                         <th scope="col">Date de départ</th>
                                         <th scope="col">Date de retour</th>
                                         <th scope="col">Capacité</th>
                                         <th scope="col">Statut</th>
-                                        <th scope="col">Actions</th>
+                                        @if (! auth()->user()?->isDestinationManager())
+                                            <th scope="col">Actions</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -68,11 +76,14 @@
                                             <td class="voyages-name">{{ $groupe->nom }}</td>
                                             <td>{{ $groupe->reference }}</td>
                                             <td>{{ $groupe->voyage?->nom ?? '—' }}</td>
-                                            <td>{{ $groupe->groupeAgences->map(fn ($groupeAgence) => $groupeAgence->voyageAgence?->agence?->nom)->filter()->join(', ') ?: '—' }}</td>
+                                            @if (! auth()->user()?->isDestinationManager())
+                                                <td>{{ $groupe->groupeAgences->map(fn ($groupeAgence) => $groupeAgence->voyageAgence?->agence?->nom)->filter()->join(', ') ?: '—' }}</td>
+                                            @endif
                                             <td>{{ $groupe->date_depart->format('d/m/Y') }}</td>
                                             <td>{{ $groupe->date_retour->format('d/m/Y') }}</td>
                                             <td>{{ $groupe->capacite ?? '—' }}</td>
                                             <td><span class="voyages-status" data-status="{{ $groupe->statut }}">{{ $statuts[$groupe->statut] ?? $groupe->statut }}</span></td>
+                                            @if (! auth()->user()?->isDestinationManager())
                                             <td>
                                                 <div class="voyages-row-actions">
                                                     <a href="{{ route('groupes.edit', $groupe) }}" class="voyage-action voyage-action-edit" aria-label="Modifier {{ $groupe->nom }}" title="Modifier">
@@ -87,10 +98,11 @@
                                                     </form>
                                                 </div>
                                             </td>
+                                            @endif
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="9">
+                                            <td colspan="{{ auth()->user()?->isDestinationManager() ? 7 : 9 }}">
                                                 <div class="voyages-empty-state">
                                                     <span class="voyages-empty-icon" aria-hidden="true">
                                                         <span class="material-symbols-rounded">groups</span>

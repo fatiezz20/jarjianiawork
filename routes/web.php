@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgenceController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DestinationController;
 use App\Http\Controllers\DossierClientController;
 use App\Http\Controllers\FicheActivitesController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\HotelController;
 use App\Http\Controllers\IntervenantController;
 use App\Http\Controllers\PassagerController;
 use App\Http\Controllers\PassagerDocumentController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProgrammeGroupeController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\TarifHotelController;
@@ -21,7 +23,14 @@ use App\Http\Controllers\VoyageController;
 use App\Http\Middleware\TransportShareAccess;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'layouts.index')->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])
+    ->middleware('auth')
+    ->name('dashboard');
+Route::middleware('auth')->group(function (): void {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+});
 Route::prefix('settings')->name('settings.')->group(function (): void {
     Route::resource('users', UserController::class)
         ->except(['show'])

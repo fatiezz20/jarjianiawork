@@ -19,7 +19,7 @@
                 <select id="filter-voyage" name="voyage_id">
                     <option value="">Tous les voyages</option>
                     @foreach ($voyages as $voyage)
-                        <option value="{{ $voyage->id }}" @selected(old('voyage_id', $filtres['voyage_id'] ?? null) === $voyage->id)>{{ $voyage->nom }} — {{ $voyage->destination }}</option>
+                        <option value="{{ $voyage->id }}" @selected(old('voyage_id', $filtres['voyage_id'] ?? null) === $voyage->id)>{{ $voyage->nom }}@if (! auth()->user()?->isDestinationManager()) — {{ $voyage->destination }}@endif</option>
                     @endforeach
                 </select>
                 @error('voyage_id') <span class="voyages-field-error" role="alert">{{ $message }}</span> @enderror

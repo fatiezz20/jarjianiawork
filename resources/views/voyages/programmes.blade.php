@@ -7,9 +7,11 @@
                 <span class="material-symbols-rounded activites-heading-icon icon-accent-blue" aria-hidden="true">event_note</span>
                 <h1 id="programmes-titre">Programmes</h1>
             </div>
-            <a class="button activites-primary" href="{{ route('programmes.edit') }}">
-                <span class="material-symbols-rounded" aria-hidden="true">add</span> Ajouter un programme
-            </a>
+            @if (auth()->user()?->isAdmin() || auth()->user()?->isDestinationManager())
+                <a class="button activites-primary" href="{{ route('programmes.edit') }}">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Ajouter un programme
+                </a>
+            @endif
         </header>
 
         @if (session('success'))
@@ -49,9 +51,11 @@
                                     <a class="icon-button icon-accent-blue" href="{{ route('programmes.show', $groupe) }}" aria-label="Voir le programme · {{ $groupe->nom }}" title="Voir le programme">
                                         <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
                                     </a>
-                                    <a class="icon-button icon-accent-teal" href="{{ route('programmes.edit', ['voyage_id' => $groupe->voyage_id, 'groupe_id' => $groupe->id]) }}" aria-label="Modifier le programme · {{ $groupe->nom }}" title="Modifier le programme">
-                                        <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                                    </a>
+                                    @if (auth()->user()?->isAdmin() || auth()->user()?->isDestinationManager())
+                                        <a class="icon-button icon-accent-teal" href="{{ route('programmes.edit', ['voyage_id' => $groupe->voyage_id, 'groupe_id' => $groupe->id]) }}" aria-label="Modifier le programme · {{ $groupe->nom }}" title="Modifier le programme">
+                                            <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                                        </a>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

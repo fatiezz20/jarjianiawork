@@ -6,7 +6,7 @@
             <div>
                 <p class="eyebrow">Paramètres</p>
                 <h1 id="users-title">Utilisateurs</h1>
-                <p>Créez les comptes et choisissez les modules accessibles à chaque utilisateur.</p>
+                <p>Créez les comptes et définissez les destinations accessibles aux Destination Managers.</p>
             </div>
             <a href="{{ route('settings.users.create') }}" class="button button-primary">
                 <span class="material-symbols-rounded" aria-hidden="true">person_add</span>

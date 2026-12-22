@@ -48,8 +48,7 @@ class TransportDevisController extends Controller
         $groupe->loadMissing('voyage');
         abort_unless($groupe->voyage !== null, 404);
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $user->canAccessDestination((string) $groupe->voyage->destination_id)) {
             abort(404);
         }

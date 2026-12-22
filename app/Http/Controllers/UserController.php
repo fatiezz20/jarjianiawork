@@ -7,13 +7,14 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
     public function index(): View
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('viewAny', User::class);
 
         $users = User::query()->orderBy('name')->get();
         $destinations = Destination::query()->orderBy('nom')->get();
@@ -23,7 +24,7 @@ class UserController extends Controller
 
     public function create(): View
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('create', User::class);
 
         return view('settings.users.create', [
             'destinations' => Destination::query()->orderBy('nom')->get(),
@@ -37,16 +38,11 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('create', User::class);
 
         $validated = $this->rules($request);
         $validated['is_active'] = $request->boolean('is_active');
-        $validated['permissions'] = in_array($validated['role'], ['super', 'admin'], true)
-            ? array_keys(User::MODULES)
-            : ($validated['permissions'] ?? []);
-        $validated['destination_ids'] = in_array($validated['role'], ['super', 'admin'], true)
-            ? []
-            : ($validated['destination_ids'] ?? []);
+        $validated = $this->applyRoleAccess($validated);
 
         User::create($validated);
 
@@ -57,7 +53,7 @@ class UserController extends Controller
 
     public function edit(User $user): View
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('update', $user);
         $destinations = Destination::query()->orderBy('nom')->get();
 
         return view('settings.users.edit', compact('destinations', 'user'));
@@ -65,7 +61,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('update', $user);
 
         $validated = $this->rules($request, $user);
         $validated['is_active'] = $request->boolean('is_active');
@@ -74,12 +70,7 @@ class UserController extends Controller
             unset($validated['password']);
         }
 
-        $validated['permissions'] = in_array($validated['role'], ['super', 'admin'], true)
-            ? array_keys(User::MODULES)
-            : ($validated['permissions'] ?? []);
-        $validated['destination_ids'] = in_array($validated['role'], ['super', 'admin'], true)
-            ? []
-            : ($validated['destination_ids'] ?? []);
+        $validated = $this->applyRoleAccess($validated);
 
         $user->update($validated);
 
@@ -90,7 +81,7 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
-        $this->ensureCanManageUsers();
+        $this->authorizeUserAction('delete', $user);
         abort_if(auth()->id() === $user->id, 422, 'Vous ne pouvez pas supprimer votre propre compte.');
 
         $user->delete();
@@ -100,13 +91,29 @@ class UserController extends Controller
             ->with('success', 'L’utilisateur a été supprimé.');
     }
 
-    private function ensureCanManageUsers(): void
+    private function authorizeUserAction(string $ability, User|string $subject): void
     {
-        if (app()->environment('local', 'testing')) {
+        if (app()->environment('local', 'testing') && auth()->user() === null) {
             return;
         }
 
-        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        Gate::authorize($ability, $subject);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function applyRoleAccess(array $validated): array
+    {
+        $isAdminRole = in_array($validated['role'], ['super', 'admin'], true);
+
+        $validated['permissions'] = array_keys(User::MODULES);
+        $validated['destination_ids'] = $isAdminRole
+            ? []
+            : ($validated['destination_ids'] ?? []);
+
+        return $validated;
     }
 
     /**
@@ -126,8 +133,6 @@ class UserController extends Controller
                 ? ['required', 'string', 'min:8', 'confirmed']
                 : ['nullable', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['required', Rule::in(array_keys(User::MODULES))],
             'destination_ids' => ['nullable', 'array'],
             'destination_ids.*' => ['required', 'uuid', Rule::exists('destinations', 'id')],
         ]);

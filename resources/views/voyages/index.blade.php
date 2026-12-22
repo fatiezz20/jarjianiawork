@@ -6,10 +6,12 @@
                             <h1 id="voyages-title">Voyages</h1>
                             <p class="page-subtitle">Consultez les voyages et leurs informations principales.</p>
                         </div>
-                        <a href="{{ route('voyages.create') }}" class="button button-primary voyages-add-button">
-                            <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                            <span>Ajouter un voyage</span>
-                        </a>
+                        @if (! auth()->user()?->isDestinationManager())
+                            <a href="{{ route('voyages.create') }}" class="button button-primary voyages-add-button">
+                                <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                                <span>Ajouter un voyage</span>
+                            </a>
+                        @endif
                     </section>
 
                     @if (session('success'))
@@ -24,17 +26,19 @@
                             </div>
                         </div>
 
-                        <form method="GET" action="{{ route('voyages.index') }}" class="dossiers-search" style="margin: 12px 16px;">
-                            <label for="voyage-destination-filter">Destination</label>
-                            <select id="voyage-destination-filter" name="destination_id" onchange="this.form.submit()">
-                                <option value="">Toutes les destinations</option>
-                                @foreach ($destinations as $destination)
-                                    <option value="{{ $destination->id }}" @selected((string) $destinationId === (string) $destination->id)>
-                                        {{ $destination->nom }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </form>
+                        @if (! auth()->user()?->isDestinationManager())
+                            <form method="GET" action="{{ route('voyages.index') }}" class="dossiers-search" style="margin: 12px 16px;">
+                                <label for="voyage-destination-filter">Destination</label>
+                                <select id="voyage-destination-filter" name="destination_id" onchange="this.form.submit()">
+                                    <option value="">Toutes les destinations</option>
+                                    @foreach ($destinations as $destination)
+                                        <option value="{{ $destination->id }}" @selected((string) $destinationId === (string) $destination->id)>
+                                            {{ $destination->nom }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        @endif
 
                         <div class="voyages-table-wrap">
                             <table class="voyages-table">
@@ -42,21 +46,25 @@
                                 <thead>
                                     <tr>
                                         <th scope="col">Nom</th>
-                                        <th scope="col">Destination</th>
+                                        @if (! auth()->user()?->isDestinationManager())
+                                            <th scope="col">Destination</th>
+                                        @endif
                                         <th scope="col">Durée</th>
                                         <th scope="col">Statut</th>
                                         <th scope="col">Créé le</th>
                                         <th scope="col">Programme</th>
-                                        <th scope="col">Actions</th>
+                                        @if (! auth()->user()?->isDestinationManager())
+                                            <th scope="col">Actions</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($voyages as $voyage)
                                         <tr>
                                             <td class="voyages-name">{{ $voyage->nom }}</td>
-                                            <td>
-                                                {{ $voyage->destinationRelation?->nom ?? $voyage->destination }}
-                                            </td>
+                                            @if (! auth()->user()?->isDestinationManager())
+                                                <td>{{ $voyage->destinationRelation?->nom ?? $voyage->destination }}</td>
+                                            @endif
                                             <td>{{ $voyage->duree_jours }} jour{{ $voyage->duree_jours === 1 ? '' : 's' }}</td>
                                             <td><span class="voyages-status" data-status="{{ $voyage->statut }}">{{ $voyage->statut }}</span></td>
                                             <td>{{ $voyage->created_at?->format('d/m/Y') }}</td>
@@ -70,24 +78,26 @@
                                                     <span aria-label="Aucun programme PDF">—</span>
                                                 @endif
                                             </td>
-                                            <td>
-                                                <div class="voyages-row-actions">
-                                                    <a href="{{ route('voyages.edit', $voyage) }}" class="voyage-action voyage-action-edit" aria-label="Modifier {{ $voyage->nom }}" title="Modifier">
-                                                        <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                                                    </a>
-                                                    <form method="POST" action="{{ route('voyages.destroy', $voyage) }}" onsubmit="return confirm('Confirmer la suppression de ce voyage ?')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer {{ $voyage->nom }}" title="Supprimer">
-                                                            <span class="material-symbols-rounded" aria-hidden="true">delete</span>
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </td>
+                                            @if (! auth()->user()?->isDestinationManager())
+                                                <td>
+                                                    <div class="voyages-row-actions">
+                                                        <a href="{{ route('voyages.edit', $voyage) }}" class="voyage-action voyage-action-edit" aria-label="Modifier {{ $voyage->nom }}" title="Modifier">
+                                                            <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                                                        </a>
+                                                        <form method="POST" action="{{ route('voyages.destroy', $voyage) }}" onsubmit="return confirm('Confirmer la suppression de ce voyage ?')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer {{ $voyage->nom }}" title="Supprimer">
+                                                                <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="7">
+                                            <td colspan="{{ auth()->user()?->isDestinationManager() ? 5 : 7 }}">
                                                 <div class="voyages-empty-state">
                                                     <span class="voyages-empty-icon" aria-hidden="true">
                                                         <svg viewBox="0 0 24 24" class="icon"><path d="m3 11 18-8-7 18-3-7-8-3Z"/><path d="m11 14 5-5"/></svg>

@@ -88,20 +88,17 @@
         @keydown.escape.window="openSidebar = false"
         aria-label="Menu principal"
     >
-        <div class="sidebar-brand flex items-center gap-3 px-6 py-5">
+        <div class="sidebar-brand flex items-center gap-2 px-4 py-3">
             @php
                 $user = auth()->user();
             @endphp
 
-            @if ($user && $user->logo)
-                <img src="{{ asset($user->logo) }}" alt="Logo de {{ $user->name }}" class="sidebar-brand-mark object-cover">
-            @else
-                <span class="sidebar-brand-mark">JWS</span>
-            @endif
-
-            @if (isset($centre) && $centre)
-                <span class="text-sm font-semibold">{{ $centre->name }}</span>
-            @endif
+            <svg class="sidebar-brand-logo" viewBox="0 0 220 100" role="img" aria-label="Logo JWS">
+                <rect width="220" height="100" rx="12" fill="#fff"/>
+                <path d="M91 12h22l13 64h-20zM129 12h22l-21 64h-20z" fill="#2454d6"/>
+                <text x="13" y="78" fill="#101f43" font-family="Arial, Helvetica, sans-serif" font-size="78" font-weight="800" letter-spacing="-8">JWS</text>
+            </svg>
+            <span class="min-w-0 truncate text-sm font-semibold">Jarjiniaworkspace</span>
 
             <button type="button" @click="openSidebar = false" class="sidebar-close md:hidden" aria-label="Fermer le menu">
                 <span class="material-symbols-rounded" aria-hidden="true">close</span>
@@ -133,12 +130,14 @@
                         'groupes' => ['label' => 'Groupes', 'icon' => 'groups', 'accent' => 'violet'],
                         'programmes' => ['label' => 'Programme', 'icon' => 'event_note', 'accent' => 'amber'],
                     ] as $module => $item)
-                        <li>
-                            <a href="{{ route($module.'.index') }}" class="nav-pill" @if (request()->routeIs($module.'.*')) aria-current="page" @endif>
-                                <span class="nav-pill-icon material-symbols-rounded icon-accent-{{ $item['accent'] }}" aria-hidden="true">{{ $item['icon'] }}</span>
-                                {{ $item['label'] }}
-                            </a>
-                        </li>
+                        @if ($user === null || $user->canAccessModule($module))
+                            <li>
+                                <a href="{{ route($module.'.index') }}" class="nav-pill" @if (request()->routeIs($module.'.*')) aria-current="page" @endif>
+                                    <span class="nav-pill-icon material-symbols-rounded icon-accent-{{ $item['accent'] }}" aria-hidden="true">{{ $item['icon'] }}</span>
+                                    {{ $item['label'] }}
+                                </a>
+                            </li>
+                        @endif
                     @endforeach
                 </ul>
             </div>
@@ -210,13 +209,6 @@
         </nav>
 
         <div class="sidebar-copyright px-4 py-3">
-            <form method="POST" action="{{ route('logout') }}" class="mb-3">
-                @csrf
-                <button type="submit" class="nav-pill sidebar-logout w-full">
-                    <span class="nav-pill-icon material-symbols-rounded" aria-hidden="true">logout</span>
-                    <span>Se déconnecter</span>
-                </button>
-            </form>
             <div class="text-center text-xs">
                 &copy; {{ date('Y') }} <span class="font-medium">Travel Agency jarjinia</span>
             </div>
@@ -341,6 +333,81 @@
                         </div>
                     </div>
 
+                    <div class="relative" x-data="{ openProfile: false }" @click.away="openProfile = false" @keydown.escape.window="openProfile = false; $refs.profileMenuButton.focus()">
+                        <button
+                            x-ref="profileMenuButton"
+                            type="button"
+                            @click="openProfile = !openProfile"
+                            :aria-expanded="openProfile.toString()"
+                            aria-haspopup="true"
+                            aria-controls="profile-menu"
+                            aria-label="Ouvrir le menu du profil"
+                            class="workspace-control flex items-center gap-2 rounded-xl p-1.5 pr-3 transition"
+                        >
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                                @auth
+                                    <span class="text-sm font-semibold" aria-hidden="true">{{ auth()->user()->profileInitials() }}</span>
+                                @else
+                                    <span class="material-symbols-rounded" aria-hidden="true">account_circle</span>
+                                @endauth
+                            </span>
+                            <span class="hidden max-w-32 text-left sm:block">
+                                @auth
+                                    <span class="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{{ auth()->user()->roleLabel() }}</span>
+                                @else
+                                    <span class="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Compte</span>
+                                @endauth
+                            </span>
+                            <span class="material-symbols-rounded hidden text-slate-500 dark:text-slate-300 sm:inline-flex" aria-hidden="true">expand_more</span>
+                        </button>
+
+                        <div
+                            x-show="openProfile"
+                            x-transition.origin.top.right
+                            x-cloak
+                            id="profile-menu"
+                            class="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                        >
+                            @auth
+                                <div class="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                                    <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ auth()->user()->name }}</p>
+                                    <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ auth()->user()->email }}</p>
+                                </div>
+                                <a
+                                    href="{{ route('profile.edit') }}"
+                                    @click="openProfile = false"
+                                    class="flex items-center gap-3 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                                >
+                                    <span class="material-symbols-rounded text-slate-500 dark:text-slate-400" aria-hidden="true">manage_accounts</span>
+                                    Modifier le profil
+                                </a>
+                                <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100 dark:border-slate-800">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                                    >
+                                        <span class="material-symbols-rounded" aria-hidden="true">logout</span>
+                                        Déconnexion
+                                    </button>
+                                </form>
+                            @else
+                                <div class="px-4 py-3">
+                                    <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Aucun utilisateur connecté</p>
+                                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Connectez-vous pour gérer votre profil.</p>
+                                </div>
+                                <a
+                                    href="{{ route('login') }}"
+                                    @click="openProfile = false"
+                                    class="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
+                                >
+                                    <span class="material-symbols-rounded text-slate-500 dark:text-slate-400" aria-hidden="true">login</span>
+                                    Se connecter
+                                </a>
+                            @endauth
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </header>
@@ -418,11 +485,11 @@
             </button>
         </div>
 
-        <div class="space-y-2">
-            <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                Administration
-            </h3>
-            @if (app()->environment('local', 'testing') || auth()->user()?->isSuperAdmin())
+        @if ((auth()->user()?->is_active && auth()->user()?->isSuperAdmin()) || (app()->environment('local', 'testing') && auth()->user() === null))
+            <div class="space-y-2">
+                <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                    Administration
+                </h3>
                 <a href="{{ route('settings.users.index') }}"
                    class="flex w-full items-center justify-between rounded-2xl border border-slate-200 px-3 py-2.5 text-xs hover:border-primary dark:border-slate-700">
                     <span class="flex items-center gap-2">
@@ -431,8 +498,8 @@
                     </span>
                     <span class="material-symbols-rounded text-slate-400" aria-hidden="true">chevron_right</span>
                 </a>
-            @endif
-        </div>
+            </div>
+        @endif
 
     </div>
 </div>

@@ -131,7 +131,7 @@ class TarifHotelController extends Controller
 
         return TarifHotel::query()->disponibles()
             ->with(['voyageHotel.hotel', 'voyageHotel.voyage'])
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereHas('voyageHotel.voyage',
                     fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->findOrFail($tarif->id);

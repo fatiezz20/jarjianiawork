@@ -31,14 +31,14 @@ class HotelController extends Controller
 
         $user = auth()->user();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')
-            ->get(['id', 'nom', 'destination']);
+            ->get($user?->isDestinationManager() ? ['id', 'nom'] : ['id', 'nom', 'destination']);
         $tarifs = TarifHotel::query()
             ->disponibles()
             ->with(['voyageHotel.hotel', 'voyageHotel.voyage'])
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('voyageHotel.voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->when($filtres['voyage_id'] ?? null, fn (Builder $query, string $voyageId): Builder => $query
@@ -59,14 +59,13 @@ class HotelController extends Controller
         $user = auth()->user();
         $sejours = $hotel->voyageHotels()
             ->whereHas('voyage', fn (Builder $query) => $query
-                ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+                ->when($user?->isScopedByDestination(),
                     fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds())))
             ->with('voyage')
             ->orderBy('id')
             ->get();
         abort_if(
             $sejours->isEmpty()
-                && app()->environment(['local', 'testing']) === false
                 && $user?->isScopedByDestination(),
             404
         );
@@ -74,7 +73,7 @@ class HotelController extends Controller
             ->disponibles()
             ->with(['voyageHotel.hotel', 'voyageHotel.voyage'])
             ->whereHas('voyageHotel', fn (Builder $sejour): Builder => $sejour->whereBelongsTo($hotel))
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('voyageHotel.voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->orderBy('date_debut')

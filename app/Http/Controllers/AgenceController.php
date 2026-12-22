@@ -15,7 +15,7 @@ class AgenceController extends Controller
     {
         $user = auth()->user();
         $agences = Agence::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('voyages',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->orderBy('nom')

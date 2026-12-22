@@ -26,7 +26,7 @@ class IntervenantController extends Controller
     {
         $user = auth()->user();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')->orderBy('id')->get(['id', 'nom']);
         $voyageDemande = $request->query('voyage_id');
@@ -40,7 +40,7 @@ class IntervenantController extends Controller
 
         $intervenants = Intervenant::query()
             ->whereHas('groupe.voyage')
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('groupe.voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->when($voyageId, fn (Builder $query) => $query->whereHas('groupe', fn (Builder $groupes) => $groupes->where('voyage_id', $voyageId)))
@@ -69,8 +69,7 @@ class IntervenantController extends Controller
         $intervenant->load(['groupe.voyage', 'transport.transporteur', 'transport.zones']);
         abort_if($intervenant->groupe?->voyage === null, 404);
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $user->canAccessDestination((string) $intervenant->groupe->voyage->destination_id)) {
             abort(404);
         }

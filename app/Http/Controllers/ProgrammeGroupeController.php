@@ -68,12 +68,16 @@ class ProgrammeGroupeController extends Controller
 
         $user = auth()->user();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')->orderBy('id')->get(['id', 'nom']);
         $voyage = isset($filtres['voyage_id'])
-            ? Voyage::query()->find($filtres['voyage_id'], ['id', 'nom', 'programme_jours', 'programme_inclus', 'programme_non_inclus'])
+            ? Voyage::query()
+                ->when($user?->isScopedByDestination(),
+                    fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
+                ->find($filtres['voyage_id'], ['id', 'nom', 'programme_jours', 'programme_inclus', 'programme_non_inclus'])
             : null;
+        abort_if(isset($filtres['voyage_id']) && $voyage === null, 404);
         $groupes = $voyage?->groupes()->orderBy('nom')->orderBy('id')->get(['id', 'nom']) ?? collect();
         $groupe = isset($filtres['groupe_id']) ? $voyage?->groupes()->find($filtres['groupe_id']) : null;
         $selection = compact('voyages', 'voyage', 'groupes', 'groupe');
@@ -83,6 +87,12 @@ class ProgrammeGroupeController extends Controller
 
     public function update(Request $request, Groupe $groupe): RedirectResponse
     {
+        $user = auth()->user();
+        if ($user?->isScopedByDestination()
+            && ! $groupe->voyage()->whereIn('destination_id', $user->destinationIds())->exists()) {
+            abort(404);
+        }
+
         $this->decoderTrajetsExtra($request);
 
         $validated = $request->validate([
@@ -107,8 +117,12 @@ class ProgrammeGroupeController extends Controller
         $fin = Carbon::parse($validated['programme_date_fin']);
         $jours = $validated['programme_jours'] ?? [];
 
-        DB::transaction(function () use ($groupe, $validated, $debut, $fin, $jours): void {
-            $voyage = Voyage::query()->lockForUpdate()->findOrFail($validated['voyage_id']);
+        DB::transaction(function () use ($groupe, $validated, $debut, $fin, $jours, $user): void {
+            $voyage = Voyage::query()
+                ->when($user?->isScopedByDestination(),
+                    fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
+                ->lockForUpdate()
+                ->findOrFail($validated['voyage_id']);
             $groupe = $voyage->groupes()->lockForUpdate()->find($groupe->id);
 
             if ($groupe === null) {
@@ -211,7 +225,7 @@ class ProgrammeGroupeController extends Controller
 
         return Groupe::query()
             ->whereHas('voyage')
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->where(function (Builder $query): void {

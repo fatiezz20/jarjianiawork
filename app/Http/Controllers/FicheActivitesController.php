@@ -19,7 +19,7 @@ class FicheActivitesController extends Controller
     {
         $user = auth()->user();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')->get(['id', 'nom']);
         $voyage = $voyages->find($request->query('voyage_id'));
@@ -29,7 +29,7 @@ class FicheActivitesController extends Controller
         $groupeId = $groupe instanceof Groupe ? $groupe->id : null;
         $fichesSelectionnees = FicheActivites::query()
             ->whereHas('groupe.voyage')
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn ($query) => $query->whereHas('groupe.voyage',
                     fn ($voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->when($voyageId, fn ($query) => $query->whereHas('groupe', fn ($groupes) => $groupes->where('voyage_id', $voyageId)))
@@ -114,8 +114,7 @@ class FicheActivitesController extends Controller
         $fiche->load(['groupe.voyage', 'entrees']);
         abort_if($fiche->groupe?->voyage === null, 404);
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $user->canAccessDestination((string) $fiche->groupe->voyage->destination_id)) {
             abort(404);
         }

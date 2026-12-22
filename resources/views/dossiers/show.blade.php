@@ -9,16 +9,18 @@
                 <p>{{ $dossier->reference }} · {{ str_replace('_', ' ', ucfirst($dossier->statut)) }}</p>
             </div>
             <div class="dossiers-page-actions">
-                <a href="{{ route('dossiers.edit', $dossier) }}" class="voyage-action voyage-action-edit" aria-label="Modifier le dossier" title="Modifier le dossier">
-                    <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                </a>
-                <form method="POST" action="{{ route('dossiers.destroy', $dossier) }}" onsubmit="return confirm('Supprimer ce dossier, tous ses passagers et leurs documents ?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer le dossier" title="Supprimer le dossier">
-                        <span class="material-symbols-rounded" aria-hidden="true">delete</span>
-                    </button>
-                </form>
+                @if (! auth()->user()?->isDestinationManager())
+                    <a href="{{ route('dossiers.edit', $dossier) }}" class="voyage-action voyage-action-edit" aria-label="Modifier le dossier" title="Modifier le dossier">
+                        <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                    </a>
+                    <form method="POST" action="{{ route('dossiers.destroy', $dossier) }}" onsubmit="return confirm('Supprimer ce dossier, tous ses passagers et leurs documents ?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer le dossier" title="Supprimer le dossier">
+                            <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                        </button>
+                    </form>
+                @endif
                 <a href="{{ $backUrl }}" class="button button-secondary">Retour à la liste</a>
             </div>
         </header>
@@ -30,10 +32,12 @@
                     <span class="dossiers-passenger-count">
                         {{ $dossier->passagers->count() }} passager{{ $dossier->passagers->count() === 1 ? '' : 's' }}
                     </span>
-                    <a href="{{ route('dossiers.passagers.create', $dossier) }}" class="button button-primary">
-                        <span class="material-symbols-rounded" aria-hidden="true">person_add</span>
-                        Ajouter un passager
-                    </a>
+                    @if (! auth()->user()?->isDestinationManager())
+                        <a href="{{ route('dossiers.passagers.create', $dossier) }}" class="button button-primary">
+                            <span class="material-symbols-rounded" aria-hidden="true">person_add</span>
+                            Ajouter un passager
+                        </a>
+                    @endif
                 </div>
             </header>
 
@@ -92,18 +96,20 @@
                             </div>
                         @endif
                     </details>
-                    <div class="dossiers-passenger-actions" aria-label="Actions pour {{ $passager->prenom }} {{ $passager->nom }}">
-                        <a href="{{ route('dossiers.passagers.edit', [$dossier, $passager]) }}" class="voyage-action voyage-action-edit" aria-label="Modifier {{ $passager->prenom }} {{ $passager->nom }}" title="Modifier le passager">
-                            <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                        </a>
-                        <form method="POST" action="{{ route('dossiers.passagers.destroy', [$dossier, $passager]) }}" onsubmit="return confirm('Supprimer ce passager et ses documents ?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer {{ $passager->prenom }} {{ $passager->nom }}" title="Supprimer le passager">
-                                <span class="material-symbols-rounded" aria-hidden="true">delete</span>
-                            </button>
-                        </form>
-                    </div>
+                    @if (! auth()->user()?->isDestinationManager())
+                        <div class="dossiers-passenger-actions" aria-label="Actions pour {{ $passager->prenom }} {{ $passager->nom }}">
+                            <a href="{{ route('dossiers.passagers.edit', [$dossier, $passager]) }}" class="voyage-action voyage-action-edit" aria-label="Modifier {{ $passager->prenom }} {{ $passager->nom }}" title="Modifier le passager">
+                                <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                            </a>
+                            <form method="POST" action="{{ route('dossiers.passagers.destroy', [$dossier, $passager]) }}" onsubmit="return confirm('Supprimer ce passager et ses documents ?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="voyage-action voyage-action-delete" aria-label="Supprimer {{ $passager->prenom }} {{ $passager->nom }}" title="Supprimer le passager">
+                                    <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                                </button>
+                            </form>
+                        </div>
+                    @endif
                 </div>
             @empty
                 <div class="dossiers-empty-state">

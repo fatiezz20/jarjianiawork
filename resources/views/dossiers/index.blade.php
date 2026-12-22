@@ -7,10 +7,12 @@
                 <h1 id="dossiers-title">Dossiers clients</h1>
                 <p>Gestion des réservations et passagers</p>
             </div>
-            <a href="{{ route('dossiers.create') }}" class="button button-primary dossiers-new-button">
-                <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                Nouveau dossier
-            </a>
+            @if (! auth()->user()?->isDestinationManager())
+                <a href="{{ route('dossiers.create') }}" class="button button-primary dossiers-new-button">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                    Nouveau dossier
+                </a>
+            @endif
         </header>
 
         <form id="dossiers-filters" method="GET" action="{{ route('dossiers.index') }}" class="dossiers-filters" aria-label="Filtres">
@@ -23,25 +25,27 @@
                     <option value="">Tous les voyages</option>
                     @foreach ($voyages as $voyage)
                         <option value="{{ $voyage->id }}" @selected($voyageId === $voyage->id)>
-                            {{ $voyage->nom }} — {{ $voyage->destination }}
+                            {{ $voyage->nom }}@if (! auth()->user()?->isDestinationManager()) — {{ $voyage->destination }}@endif
                         </option>
                     @endforeach
                 </select>
             </div>
-            <div class="dossiers-filter">
-                <label for="dossiers-agence">
-                    <span class="material-symbols-rounded icon-accent-teal" aria-hidden="true">storefront</span>
-                    Agence
-                </label>
-                <select id="dossiers-agence" name="agence_id">
-                    <option value="">Toutes les agences</option>
-                    @foreach ($agences as $agence)
-                        <option value="{{ $agence->id }}" @selected($agenceId === $agence->id)>
-                            {{ $agence->nom }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            @if (! auth()->user()?->isDestinationManager())
+                <div class="dossiers-filter">
+                    <label for="dossiers-agence">
+                        <span class="material-symbols-rounded icon-accent-teal" aria-hidden="true">storefront</span>
+                        Agence
+                    </label>
+                    <select id="dossiers-agence" name="agence_id">
+                        <option value="">Toutes les agences</option>
+                        @foreach ($agences as $agence)
+                            <option value="{{ $agence->id }}" @selected($agenceId === $agence->id)>
+                                {{ $agence->nom }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             <div class="dossiers-filter">
                 <label for="dossiers-groupe">
                     <span class="material-symbols-rounded icon-accent-violet" aria-hidden="true">groups</span>
@@ -93,7 +97,8 @@
     <script>
         document.querySelector('#dossiers-filters').addEventListener('change', event => {
             if (event.target.id === 'dossiers-voyage') {
-                document.querySelector('#dossiers-agence').value = '';
+                const agenceFilter = document.querySelector('#dossiers-agence');
+                if (agenceFilter) agenceFilter.value = '';
                 document.querySelector('#dossiers-groupe').value = '';
             } else if (event.target.id === 'dossiers-agence') {
                 document.querySelector('#dossiers-groupe').value = '';

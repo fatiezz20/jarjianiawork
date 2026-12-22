@@ -159,8 +159,7 @@ class TransportCircuitController extends Controller
         abort_unless($transport->disponible(), 404);
         $transport->loadMissing('groupe.voyage');
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ($transport->groupe?->voyage === null
                 || ! $user->canAccessDestination((string) $transport->groupe->voyage->destination_id))) {
             abort(404);

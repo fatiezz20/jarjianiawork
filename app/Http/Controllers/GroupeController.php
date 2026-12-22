@@ -25,15 +25,16 @@ class GroupeController extends Controller
 
     public function index(Request $request): View
     {
-        $validated = $request->validate([
+        $user = auth()->user();
+        $isDestinationManager = $user?->isDestinationManager() ?? false;
+        $validated = $request->validate($isDestinationManager ? [] : [
             'agence_id' => ['nullable', Rule::exists('agences', 'id')->whereNull('deleted_at')],
         ]);
         $agenceId = $validated['agence_id'] ?? null;
-        $user = auth()->user();
 
         $groupes = Groupe::query()
-            ->with(['voyage', 'groupeAgences.voyageAgence.agence'])
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->with($isDestinationManager ? ['voyage'] : ['voyage', 'groupeAgences.voyageAgence.agence'])
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereHas('voyage',
                     fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
             ->when($agenceId, function (Builder $query) use ($agenceId): void {
@@ -45,12 +46,14 @@ class GroupeController extends Controller
             ->orderBy('nom')
             ->get();
 
-        $agences = Agence::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
-                fn (Builder $query) => $query->whereHas('voyages',
-                    fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
-            ->orderBy('nom')
-            ->get();
+        $agences = $isDestinationManager
+            ? collect()
+            : Agence::query()
+                ->when($user?->isScopedByDestination(),
+                    fn (Builder $query) => $query->whereHas('voyages',
+                        fn (Builder $voyage) => $voyage->whereIn('destination_id', $user->destinationIds())))
+                ->orderBy('nom')
+                ->get();
         $statuts = self::STATUTS;
 
         return view('groupes.index', compact('agences', 'agenceId', 'groupes', 'statuts'));
@@ -60,7 +63,7 @@ class GroupeController extends Controller
     {
         $user = auth()->user();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')
             ->get();
@@ -76,8 +79,7 @@ class GroupeController extends Controller
     public function edit(Groupe $groupe): View
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $groupe->voyage()->whereIn('destination_id', $user->destinationIds())->exists()) {
             abort(404);
         }
@@ -88,7 +90,7 @@ class GroupeController extends Controller
             ->values()
             ->all();
         $voyages = Voyage::query()
-            ->when(app()->environment(['local', 'testing']) === false && $user?->isScopedByDestination(),
+            ->when($user?->isScopedByDestination(),
                 fn (Builder $query) => $query->whereIn('destination_id', $user->destinationIds()))
             ->orderBy('nom')
             ->get();
@@ -104,8 +106,7 @@ class GroupeController extends Controller
     {
         $validated = $request->validate($this->rules());
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! Voyage::query()->whereKey($validated['voyage_id'])->whereIn('destination_id', $user->destinationIds())->exists()) {
             abort(403);
         }
@@ -127,15 +128,13 @@ class GroupeController extends Controller
     public function update(Request $request, Groupe $groupe): RedirectResponse
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $groupe->voyage()->whereIn('destination_id', $user->destinationIds())->exists()) {
             abort(404);
         }
         $validated = $request->validate($this->rules($groupe));
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! Voyage::query()->whereKey($validated['voyage_id'])->whereIn('destination_id', $user->destinationIds())->exists()) {
             abort(403);
         }
@@ -157,8 +156,7 @@ class GroupeController extends Controller
     public function destroy(Groupe $groupe): RedirectResponse
     {
         $user = auth()->user();
-        if (app()->environment(['local', 'testing']) === false
-            && $user?->isScopedByDestination()
+        if ($user?->isScopedByDestination()
             && ! $groupe->voyage()->whereIn('destination_id', $user->destinationIds())->exists()) {
             abort(404);
         }

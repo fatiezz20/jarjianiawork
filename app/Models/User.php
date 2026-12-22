@@ -57,6 +57,18 @@ class User extends Authenticatable
         'supplier-payments' => 'Paiements fournisseurs',
     ];
 
+    public const DESTINATION_MANAGER_MODULES = [
+        'voyages',
+        'groupes',
+        'programmes',
+        'dossiers',
+        'hotels',
+        'transport',
+        'intervenants',
+        'activites',
+        'supplier-payments',
+    ];
+
     public function isSuperAdmin(): bool
     {
         return $this->role === 'super';
@@ -82,6 +94,17 @@ class User extends Authenticatable
         return self::ROLES[$this->roleForForm()] ?? ($this->role ?? 'manager');
     }
 
+    public function profileInitials(): string
+    {
+        $nameParts = preg_split('/\s+/u', trim($this->name), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+        $initials = array_map(
+            fn (string $namePart): string => mb_strtoupper(mb_substr($namePart, 0, 1)),
+            array_slice($nameParts, 0, 2)
+        );
+
+        return implode('', $initials) ?: '?';
+    }
+
     public function canAccessModule(string $module): bool
     {
         if (! $this->is_active) {
@@ -90,6 +113,10 @@ class User extends Authenticatable
 
         if ($this->isAdmin()) {
             return true;
+        }
+
+        if ($this->isDestinationManager()) {
+            return in_array($module, self::DESTINATION_MANAGER_MODULES, true);
         }
 
         return in_array($module, $this->permissions ?? [], true);
@@ -106,7 +133,8 @@ class User extends Authenticatable
 
     public function isScopedByDestination(): bool
     {
-        return ! $this->isAdmin() && ($this->isDestinationManager() || $this->destinationIds() !== []);
+        return ! $this->isAdmin()
+            && ($this->isDestinationManager() || $this->destinationIds() !== []);
     }
 
     public function canAccessDestination(string $destinationId): bool
